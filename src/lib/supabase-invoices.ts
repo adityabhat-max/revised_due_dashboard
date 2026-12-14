@@ -50,6 +50,7 @@ interface SupabaseDueRow {
   "2nd Payment Amount": number | null;
   "3rd Payment Date": string | null;
   "3rd Payment Amount": number | null;
+  "Approval Code": string | null;
 }
 
 // PostgREST caps every response at the project's max-rows setting (1000 by
@@ -80,7 +81,10 @@ async function fetchAllDueRows(): Promise<SupabaseDueRow[]> {
   const rows: SupabaseDueRow[] = [];
 
   for (let from = 0; ; from = rows.length) {
-    let query = supabase.from("due_invoices_report").select("*");
+    // due_invoices_dashboard = due_invoices_report's exact logic, plus dues
+    // back to 1 Sept (zenoti_sales_report_history). The report view itself
+    // stays 30-day only because the reminder emails read it.
+    let query = supabase.from("due_invoices_dashboard").select("*");
     // Quoted: PostgREST can't parse bare names with parentheses/dots like
     // "Sales (Inc. Tax)" in an order clause.
     for (const col of ORDER_COLUMNS) {
@@ -90,7 +94,7 @@ async function fetchAllDueRows(): Promise<SupabaseDueRow[]> {
       .range(from, from + PAGE_SIZE - 1)
       .returns<SupabaseDueRow[]>();
 
-    if (error) throw new Error(`Supabase due_invoices_report query failed: ${error.message}`);
+    if (error) throw new Error(`Supabase due_invoices_dashboard query failed: ${error.message}`);
     if (!data || data.length === 0) break;
     rows.push(...data);
   }
@@ -121,5 +125,6 @@ export async function fetchInvoicesFromSupabase(): Promise<InvoiceRow[]> {
     payment2Amount: row["2nd Payment Amount"],
     payment3Date: toDdMmYyyy(row["3rd Payment Date"]),
     payment3Amount: row["3rd Payment Amount"],
+    approvalCode: row["Approval Code"]?.trim() ?? "",
   }));
 }

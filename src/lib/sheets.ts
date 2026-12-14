@@ -23,6 +23,8 @@ export interface InvoiceRow {
   payment2Amount: number | null;
   payment3Date: string;
   payment3Amount: number | null;
+  // Zenoti's "Approval Code" invoice field (Supabase source only).
+  approvalCode: string;
 }
 
 function cleanNumber(raw: string): number {
@@ -113,6 +115,7 @@ export async function fetchInvoices(): Promise<InvoiceRow[]> {
       payment2Amount: cleanOptionalNumber(get(i.p2Amt)),
       payment3Date: get(i.p3Date),
       payment3Amount: cleanOptionalNumber(get(i.p3Amt)),
+      approvalCode: "",
     });
   }
 

@@ -28,6 +28,7 @@ const EXPORT_COLUMNS: { label: string; get: (r: InvoiceRow) => string | number }
   { label: "Collected", get: (r) => r.collected },
   { label: "Due", get: (r) => r.due },
   { label: "Next Payment Date", get: (r) => r.nextPaymentDate },
+  { label: "Approval Code", get: (r) => r.approvalCode },
   { label: "1st Payment Date", get: (r) => r.payment1Date },
   { label: "1st Payment Amount", get: (r) => r.payment1Amount ?? "" },
   { label: "2nd Payment Date", get: (r) => r.payment2Date },
@@ -130,6 +131,11 @@ function getTodayIso(): string {
   const dd = String(d.getDate()).padStart(2, "0");
   return `${yyyy}-${mm}-${dd}`;
 }
+
+// Earliest sale date the dashboard has data for - must match
+// HISTORY_START_ISO in the Supabase sync-sales-report function, which
+// back-fills due invoices from this date into due_invoices_dashboard.
+const EARLIEST_SALE_DATE_ISO = "2026-09-01";
 
 function addDaysIso(iso: string, days: number): string {
   const [y, m, d] = iso.split("-").map(Number);
@@ -798,18 +804,20 @@ export default function DashboardPage() {
             <CheckboxFilter label="Item type" selected={itemTypeFilter} onChange={setItemTypeFilter} options={itemTypes} />
             <div className="flex items-center gap-1.5 text-sm text-[#7a685e]">
               <span>Sale date</span>
-              {/* due_invoices_report only ever covers a rolling last-30-days
-                  window, so the lower bound tracks today - 29 rather than a
-                  fixed date. Both bounds come from the todayIso state (set
-                  client-side after mount), not a fresh Date() call here -
-                  calling it directly during render let the server's and the
-                  viewer's own clocks disagree on "today" for hours at a
-                  time, which could make today's own date unselectable. */}
+              {/* Data now goes back to EARLIEST_SALE_DATE_ISO (1 Sept) via
+                  due_invoices_dashboard, so the lower bound is that fixed
+                  date instead of the old rolling today - 29, which is what
+                  made early-Sept dates unselectable. max still comes from
+                  the todayIso state (set client-side after mount), not a
+                  fresh Date() call here - calling it directly during render
+                  let the server's and the viewer's own clocks disagree on
+                  "today" for hours at a time, which could make today's own
+                  date unselectable. */}
               <input
                 type="date"
                 aria-label="Sale date from"
                 value={saleDateStart}
-                min={todayIso ? addDaysIso(todayIso, -29) : undefined}
+                min={EARLIEST_SALE_DATE_ISO}
                 max={todayIso || undefined}
                 onChange={(e) => setSaleDateStart(e.target.value)}
                 className="border border-[#e7dcd4] rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7a2e40] focus:border-transparent"
@@ -819,7 +827,7 @@ export default function DashboardPage() {
                 type="date"
                 aria-label="Sale date to"
                 value={saleDateEnd}
-                min={todayIso ? addDaysIso(todayIso, -29) : undefined}
+                min={saleDateStart || EARLIEST_SALE_DATE_ISO}
                 max={todayIso || undefined}
                 onChange={(e) => setSaleDateEnd(e.target.value)}
                 className="border border-[#e7dcd4] rounded-lg px-2 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7a2e40] focus:border-transparent"
@@ -950,6 +958,9 @@ export default function DashboardPage() {
                 <SortHeader label="Due" sortKeyName="due" align="right" />
                 <SortHeader label="Collected" sortKeyName="collected" hideBelow="lg" align="right" />
                 <SortHeader label="Next payment" sortKeyName="nextPaymentDate" hideBelow="sm" />
+                <th className="hidden min-[47.5rem]:table-cell text-left text-xs font-semibold uppercase tracking-wide text-[#a8988d] px-2 py-2.5 whitespace-nowrap">
+                  Approval code
+                </th>
                 <th className="hidden min-[47.5rem]:table-cell text-left text-xs font-semibold uppercase tracking-wide text-[#a8988d] px-1.5 py-2.5 whitespace-nowrap">
                   Plan
                 </th>
@@ -958,14 +969,14 @@ export default function DashboardPage() {
             <tbody>
               {loading && (
                 <tr>
-                  <td colSpan={14} className="px-3 py-8 text-center text-[#a8988d]">
+                  <td colSpan={15} className="px-3 py-8 text-center text-[#a8988d]">
                     Loading…
                   </td>
                 </tr>
               )}
               {!loading && sorted.length === 0 && (
                 <tr>
-                  <td colSpan={14} className="px-3 py-8 text-center text-[#a8988d]">
+                  <td colSpan={15} className="px-3 py-8 text-center text-[#a8988d]">
                     No matching invoices.
                   </td>
                 </tr>
@@ -1027,6 +1038,9 @@ export default function DashboardPage() {
                         {urgency === "soon" && (
                           <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#a15a5a]">Soon</span>
                         )}
+                      </td>
+                      <td className="hidden min-[47.5rem]:table-cell px-2 py-2.5 text-[#7a685e] whitespace-nowrap">
+                        {row.approvalCode || "—"}
                       </td>
                       <td className="hidden min-[47.5rem]:table-cell px-1.5 py-2.5 whitespace-nowrap">
                         {hasPaymentPlan(row) ? (
@@ -1198,6 +1212,10 @@ function DetailPanel({
                 <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#a15a5a]">Soon</span>
               )}
             </dd>
+          </div>
+          <div>
+            <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Approval code</dt>
+            <dd>{row.approvalCode || "—"}</dd>
           </div>
         </dl>
 
