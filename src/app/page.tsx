@@ -42,16 +42,16 @@ function csvField(value: string | number): string {
   return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
-// Exports whatever's currently on screen â€” the filtered/sorted rows the
-// caller already computed â€” not the full unfiltered dataset, so the CSV
+// Exports whatever's currently on screen — the filtered/sorted rows the
+// caller already computed — not the full unfiltered dataset, so the CSV
 // always matches exactly what the viewer is looking at.
 function exportRowsToCsv(rows: InvoiceRow[]): void {
   const lines = [
     EXPORT_COLUMNS.map((c) => csvField(c.label)).join(","),
     ...rows.map((r) => EXPORT_COLUMNS.map((c) => csvField(c.get(r))).join(",")),
   ];
-  // Leading BOM so Excel opens the â‚¹ symbol and other non-ASCII text correctly.
-  const blob = new Blob(["ï»¿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+  // Leading BOM so Excel opens the ₹ symbol and other non-ASCII text correctly.
+  const blob = new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const today = new Date();
   const stamp = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
@@ -69,24 +69,24 @@ interface CollectedBucket {
   test: (n: number) => boolean;
 }
 
-// "â‚¹0" is its own bucket (nothing collected yet), separate from "â‚¹0 â€“
-// â‚¹10,000" (some amount up to 10k). Ranges are â‚¹10,000-wide up to
-// â‚¹1,50,000, then â‚¹25,000-wide beyond that â€” extended dynamically so
+// "₹0" is its own bucket (nothing collected yet), separate from "₹0 –
+// ₹10,000" (some amount up to 10k). Ranges are ₹10,000-wide up to
+// ₹1,50,000, then ₹25,000-wide beyond that — extended dynamically so
 // every real Collected value in the data always has a bucket, however
 // high amounts eventually get.
 function buildCollectedBuckets(maxCollected: number): CollectedBucket[] {
-  const buckets: CollectedBucket[] = [{ label: "â‚¹0", test: (n) => n === 0 }];
+  const buckets: CollectedBucket[] = [{ label: "₹0", test: (n) => n === 0 }];
 
   let lower = 0;
   const fineStepCeiling = 150_000;
   while (lower < fineStepCeiling) {
-    // Bound to fresh per-iteration consts, not the outer `lower` â€” every
+    // Bound to fresh per-iteration consts, not the outer `lower` — every
     // bucket's `test` closure must capture its own range, not whatever
     // `lower` happens to hold once the loop finishes.
     const bucketLower = lower;
     const bucketUpper = bucketLower + 10_000;
     buckets.push({
-      label: `â‚¹${formatINR(bucketLower)} â€“ â‚¹${formatINR(bucketUpper)}`,
+      label: `₹${formatINR(bucketLower)} – ₹${formatINR(bucketUpper)}`,
       test: (n) => n > bucketLower && n <= bucketUpper,
     });
     lower = bucketUpper;
@@ -96,7 +96,7 @@ function buildCollectedBuckets(maxCollected: number): CollectedBucket[] {
     const bucketLower = lower;
     const bucketUpper = bucketLower + 25_000;
     buckets.push({
-      label: `â‚¹${formatINR(bucketLower)} â€“ â‚¹${formatINR(bucketUpper)}`,
+      label: `₹${formatINR(bucketLower)} – ₹${formatINR(bucketUpper)}`,
       test: (n) => n > bucketLower && n <= bucketUpper,
     });
     lower = bucketUpper;
@@ -106,8 +106,8 @@ function buildCollectedBuckets(maxCollected: number): CollectedBucket[] {
 }
 
 // Sheet stores Sale Date and Next payment Date as "DD-MM-YYYY" (confirmed
-// against the live sheet). Pure string conversion to "YYYY-MM-DD" â€” no
-// Date object, no timezone ambiguity â€” so range comparisons are just
+// against the live sheet). Pure string conversion to "YYYY-MM-DD" — no
+// Date object, no timezone ambiguity — so range comparisons are just
 // string comparisons.
 function ddmmyyyyToIso(s: string): string | null {
   const m = s.trim().match(/^(\d{1,2})-(\d{1,2})-(\d{4})$/);
@@ -150,8 +150,8 @@ function addDaysIso(iso: string, days: number): string {
 type PaymentUrgency = "overdue" | "soon" | null;
 
 // "soon" = due today through 3 days out; "overdue" = anything before
-// today. Only Next payment Date drives this â€” not the individual
-// installment dates â€” since that's the single field staff use to track
+// today. Only Next payment Date drives this — not the individual
+// installment dates — since that's the single field staff use to track
 // what's next.
 function paymentUrgency(nextPaymentDate: string, todayIso: string): PaymentUrgency {
   const iso = ddmmyyyyToIso(nextPaymentDate);
@@ -162,7 +162,7 @@ function paymentUrgency(nextPaymentDate: string, todayIso: string): PaymentUrgen
 }
 
 // Rounding-level noise (Sales(Inc. Tax) carries fractional-rupee tax
-// math) shouldn't trip a data-quality flag â€” only a gap large enough to
+// math) shouldn't trip a data-quality flag — only a gap large enough to
 // be a real entry error.
 const AMOUNT_TOLERANCE = 2;
 
@@ -172,13 +172,13 @@ interface DataIssue {
 }
 
 // A payment plan is written as one atomic note (per the SOP, staff type
-// the full plan in a single line) â€” so whenever 1st Payment Amount is
+// the full plan in a single line) — so whenever 1st Payment Amount is
 // set, the plan is already complete, not partially filled in. That
 // means the installments can always be summed and checked as soon as
 // any of them exist, no "wait until all 3 are filled" logic needed.
 //
 // invoiceSalesTotal/invoiceDueTotal default to this row's own Sales/Due
-// but should be passed as the sum across every line item on the invoice â€”
+// but should be passed as the sum across every line item on the invoice —
 // the payment-plan note is invoice-level (identical on every item row
 // of a multi-item invoice), while Sales (Inc. Tax) and Due are per line
 // item, so comparing the plan against a single item's share of a
@@ -198,8 +198,8 @@ function getDataIssues(
     // case, past installments already collected included), or just what's
     // still Due (written later, for the remainder, after a deposit was
     // already collected outside the plan - confirmed live on BLRR23096:
-    // â‚¹25,000 collected + a single â‚¹1,25,000 installment for the
-    // â‚¹1,25,001 still due). Per the user, 2026-11-10: the second pattern
+    // ₹25,000 collected + a single ₹1,25,000 installment for the
+    // ₹1,25,001 still due). Per the user, 2026-11-10: the second pattern
     // is intentional, not a data error, so only flag when the plan
     // matches neither - checked against a sample of invoices with a plan
     // on file, 15/17 matched Sales, 2/17 (incl. BLRR23096) matched Due.
@@ -211,8 +211,8 @@ function getDataIssues(
         label: "Payment plan doesn't match Sales (Inc. Tax)",
         detail:
           diff > 0
-            ? `Installments add up to â‚¹${formatINR(planTotal)} â€” â‚¹${formatINR(diff)} more than the â‚¹${formatINR(invoiceSalesTotal)} invoice total.`
-            : `Installments add up to â‚¹${formatINR(planTotal)} â€” â‚¹${formatINR(-diff)} short of the â‚¹${formatINR(invoiceSalesTotal)} invoice total.`,
+            ? `Installments add up to ₹${formatINR(planTotal)} — ₹${formatINR(diff)} more than the ₹${formatINR(invoiceSalesTotal)} invoice total.`
+            : `Installments add up to ₹${formatINR(planTotal)} — ₹${formatINR(-diff)} short of the ₹${formatINR(invoiceSalesTotal)} invoice total.`,
       });
     }
   }
@@ -221,7 +221,7 @@ function getDataIssues(
   if (Math.abs(reconDiff) > AMOUNT_TOLERANCE) {
     issues.push({
       label: "Collected + Due doesn't match Sales",
-      detail: `Collected (â‚¹${formatINR(row.collected)}) + Due (â‚¹${formatINR(row.due)}) = â‚¹${formatINR(row.collected + row.due)}, not the â‚¹${formatINR(row.salesIncTax)} in Sales (Inc. Tax).`,
+      detail: `Collected (₹${formatINR(row.collected)}) + Due (₹${formatINR(row.due)}) = ₹${formatINR(row.collected + row.due)}, not the ₹${formatINR(row.salesIncTax)} in Sales (Inc. Tax).`,
     });
   }
 
@@ -282,7 +282,7 @@ function FilterSelect({
   );
 }
 
-// Default Item Type selection on first load â€” Package + Product only,
+// Default Item Type selection on first load — Package + Product only,
 // Service excluded. Compared against by set membership (order/duplicates
 // don't matter), not array equality, since "Clear filters" resets back
 // to this exact set rather than to nothing.
@@ -296,7 +296,7 @@ function sameSet(a: string[], b: string[]): boolean {
   return a.every((x) => bSet.has(x));
 }
 
-// Multi-select checkbox dropdown â€” used where picking several values at
+// Multi-select checkbox dropdown — used where picking several values at
 // once is genuinely useful (Center, Sold by, Item type). An empty
 // selection means "no filter" (matches every value), same as the old
 // single-select "All" option.
@@ -381,7 +381,7 @@ export default function DashboardPage() {
   const [loading, setLoading] = useState(true);
   // "all" for an admin account; an exact Center Name for a center-
   // restricted account (server already filtered `invoices` to just that
-  // center â€” this only drives what the UI shows, e.g. hiding the Center
+  // center — this only drives what the UI shows, e.g. hiding the Center
   // filter, since there's nothing left to filter).
   const [userEmail, setUserEmail] = useState<string>("");
   const [userScope, setUserScope] = useState<string>("all");
@@ -399,7 +399,7 @@ export default function DashboardPage() {
   // Package + Product checked by default, Service excluded.
   const [itemTypeFilter, setItemTypeFilter] = useState<string[]>(DEFAULT_ITEM_TYPES);
   // Sale Date range filter. saleDateEnd defaults to "today" (set in the
-  // mount effect below, client-side only) â€” today's data is real now via
+  // mount effect below, client-side only) — today's data is real now via
   // the same-day supplement, so it's included by default like everything
   // else. saleDateStart stays open-ended by default (no lower bound).
   const [saleDateStart, setSaleDateStart] = useState<string>("");
@@ -411,7 +411,7 @@ export default function DashboardPage() {
   const [updatedAt, setUpdatedAt] = useState<Date | null>(null);
 
   // `background` is the auto-refresh: it swaps the data in place without
-  // blanking the table/KPIs to "â€¦", and a failed poll keeps showing the last
+  // blanking the table/KPIs to "…", and a failed poll keeps showing the last
   // good data instead of replacing it with an error.
   async function load(background = false) {
     if (!background) {
@@ -478,7 +478,7 @@ export default function DashboardPage() {
   }, [invoices]);
 
   // No roster tracks "Invoice created by" (unlike Sold by, which comes
-  // from the Sheet6 staff roster) â€” sourced directly from whoever
+  // from the Sheet6 staff roster) — sourced directly from whoever
   // actually appears in the loaded invoices.
   const createdByList = useMemo(() => {
     if (!invoices) return [];
@@ -494,7 +494,7 @@ export default function DashboardPage() {
     return buildCollectedBuckets(max);
   }, [invoices]);
 
-  // Sum of Sales (Inc. Tax) across every line item sharing an Invoice No â€”
+  // Sum of Sales (Inc. Tax) across every line item sharing an Invoice No —
   // computed from the full unfiltered dataset so it's always the real
   // invoice total regardless of which items happen to be filtered in/out.
   // Feeds getDataIssues's payment-plan check (see its comment above).
@@ -532,10 +532,10 @@ export default function DashboardPage() {
 
   const soldByList = useMemo(() => {
     // Prefer the Sheet6 staff roster when available (scoped to the selected
-    // center(s)) â€” it includes everyone on staff, even people with zero due
+    // center(s)) — it includes everyone on staff, even people with zero due
     // invoices right now. Google Sheets is optional in this deployment
     // though, so fall back to (and merge in) whoever actually appears in
-    // the loaded invoices, the same way createdByList already works â€”
+    // the loaded invoices, the same way createdByList already works —
     // otherwise this list is silently empty whenever roster isn't configured.
     const rosterNames =
       centerFilter.length === 0
@@ -556,7 +556,7 @@ export default function DashboardPage() {
     setSoldByFilter([]); // avoid keeping a Sold By selection that doesn't exist at the new center(s)
   }
 
-  // Everything except the Item Type filter â€” the item-type KPI cards use
+  // Everything except the Item Type filter — the item-type KPI cards use
   // this (not `filtered`) so they always show the full type breakdown
   // within the rest of the current filter context, even once a single type
   // is selected below.
@@ -595,7 +595,7 @@ export default function DashboardPage() {
       if (saleDateStart || saleDateEnd) {
         const iso = ddmmyyyyToIso(r.saleDate);
         // Rows with an unparseable/blank Sale Date are excluded once any
-        // date bound is active â€” there's no date to judge them against.
+        // date bound is active — there's no date to judge them against.
         if (!iso) return false;
         if (saleDateStart && iso < saleDateStart) return false;
         if (saleDateEnd && iso > saleDateEnd) return false;
@@ -616,7 +616,7 @@ export default function DashboardPage() {
   }, [baseFiltered, itemTypeFilter]);
 
   // A type's card shows its real total only while that type is checked in
-  // the Item Type filter â€” unchecked types show â‚¹0 rather than a number
+  // the Item Type filter — unchecked types show ₹0 rather than a number
   // that doesn't match any row actually visible in the table below. An
   // empty selection means "no filter" (same convention as Center/Sold
   // by), so every type shows its real total in that case.
@@ -638,7 +638,7 @@ export default function DashboardPage() {
       if (sortKey === "due" || sortKey === "collected") {
         cmp = a[sortKey] - b[sortKey];
       } else if (sortKey === "saleDate" || sortKey === "nextPaymentDate") {
-        // Chronological, not lexicographic â€” "DD-MM-YYYY" sorts wrong as a
+        // Chronological, not lexicographic — "DD-MM-YYYY" sorts wrong as a
         // plain string (e.g. "05-09-2026" would sort before "20-08-2026").
         const aIso = ddmmyyyyToIso(a[sortKey]) ?? "";
         const bIso = ddmmyyyyToIso(b[sortKey]) ?? "";
@@ -682,7 +682,7 @@ export default function DashboardPage() {
       hideBelow === "sm" ? "hidden min-[47.5rem]:table-cell" :
       hideBelow === "md" ? "hidden min-[60.625rem]:table-cell" :
       hideBelow === "lg" ? "hidden min-[75.625rem]:table-cell" : "";
-    // Numeric columns' data cells are right-aligned (tabular-nums) â€” the
+    // Numeric columns' data cells are right-aligned (tabular-nums) — the
     // header must match, or the label and its own values visibly don't
     // line up. Right-aligned columns also get whitespace-nowrap instead
     // of break-words: currency figures shouldn't wrap.
@@ -694,7 +694,7 @@ export default function DashboardPage() {
       >
         <span className={active ? "text-[#7a2e40]" : ""}>
           {label}
-          {active ? (sortDir === "asc" ? " â†‘" : " â†“") : ""}
+          {active ? (sortDir === "asc" ? " ↑" : " ↓") : ""}
         </span>
       </th>
     );
@@ -708,7 +708,7 @@ export default function DashboardPage() {
       <div className="shrink-0 w-full px-4 sm:px-8 lg:px-12 pt-8 pb-4 bg-[#faf5f1] border-b border-[#e7dcd4] shadow-[0_6px_14px_-10px_rgba(42,33,29,0.25)] relative z-20">
         <header className="mb-8">
           <p className="text-xs font-semibold tracking-wide uppercase text-[#7a2e40] mb-2">
-            Isaac Wellness Â· Due Invoices
+            Isaac Wellness · Due Invoices
           </p>
           <div className="flex flex-wrap items-baseline justify-between gap-3">
             <h1 className="text-3xl font-serif">Due Invoices Dashboard</h1>
@@ -723,7 +723,7 @@ export default function DashboardPage() {
                 disabled={loading}
                 className="text-sm px-3 py-1.5 rounded-lg border border-[#e7dcd4] bg-white hover:bg-[#f6e2e7] transition-colors disabled:opacity-50"
               >
-                {loading ? "Refreshingâ€¦" : "Refresh"}
+                {loading ? "Refreshing…" : "Refresh"}
               </button>
               <button
                 onClick={() => exportRowsToCsv(sorted)}
@@ -758,8 +758,8 @@ export default function DashboardPage() {
               Next payment overdue
             </span>
             <span className="inline-flex items-center gap-1.5">
-              <span className="text-[#b23b3b]">âš </span>
-              Payment figures don&apos;t reconcile â€” click the row for detail
+              <span className="text-[#b23b3b]">⚠</span>
+              Payment figures don&apos;t reconcile — click the row for detail
             </span>
           </div>
         </header>
@@ -770,15 +770,15 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* KPI row â€” Total due + Invoices, then one card per Item Type
+        {/* KPI row — Total due + Invoices, then one card per Item Type
             (due-only, always reflecting the full type breakdown within the
             other active filters). Auto-fit keeps every card the same width
             and perfectly aligned no matter how many item types exist. */}
         <div className="grid grid-cols-[repeat(auto-fit,minmax(9.375rem,1fr))] gap-3 mb-6">
-          <KpiCard label="Total due" value={loading ? "â€¦" : `â‚¹${formatINR(totals.totalDue)}`} emphasize />
-          <KpiCard label="Invoices" value={loading ? "â€¦" : String(totals.invoiceCount)} />
+          <KpiCard label="Total due" value={loading ? "…" : `₹${formatINR(totals.totalDue)}`} emphasize />
+          <KpiCard label="Invoices" value={loading ? "…" : String(totals.invoiceCount)} />
           {itemTypeBreakdown.map(({ type, due }) => (
-            <KpiCard key={type} label={`${type} due`} value={loading ? "â€¦" : `â‚¹${formatINR(due)}`} emphasize />
+            <KpiCard key={type} label={`${type} due`} value={loading ? "…" : `₹${formatINR(due)}`} emphasize />
           ))}
         </div>
 
@@ -786,7 +786,7 @@ export default function DashboardPage() {
         <div className="bg-white border border-[#e7dcd4] rounded-xl p-4 mb-4 shadow-sm">
           <input
             type="text"
-            placeholder="Search invoice no. or guest nameâ€¦"
+            placeholder="Search invoice no. or guest name…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full border border-[#e7dcd4] rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[#7a2e40] focus:border-transparent mb-3"
@@ -886,7 +886,7 @@ export default function DashboardPage() {
               collectedFilter.length > 0 ||
               saleDateStart !== "" ||
               // Comparing against a freshly-computed "today" rather than a
-              // fixed default â€” narrowing the end date away from today
+              // fixed default — narrowing the end date away from today
               // counts as an active filter worth offering to clear back to
               // baseline (today's data is real now, via the same-day
               // supplement, so it's the default upper bound, not yesterday).
@@ -919,15 +919,15 @@ export default function DashboardPage() {
 
       {/* Scroll region: only this area moves. The table card itself is the
           scrolling element (not an outer wrapper) so its own thead can
-          stick to ITS top as rows scroll underneath â€” an overflow-hidden
+          stick to ITS top as rows scroll underneath — an overflow-hidden
           ancestor between a sticky element and its scrolling container
           would otherwise stop the stickiness from working. */}
       <div className="flex-1 min-h-0 w-full px-4 sm:px-8 lg:px-12 py-4 flex flex-col gap-3">
-        {/* Table â€” fixed-width columns summing to 100% so the table never
+        {/* Table — fixed-width columns summing to 100% so the table never
             exceeds the viewport width; cells wrap instead of overflowing,
             so the table only ever scrolls vertically, never sideways. Center,
             item, type, collected, next payment and plan only join once
-            there's enough width to show them without cramming â€” they're
+            there's enough width to show them without cramming — they're
             always available in the detail panel on tap/click regardless. */}
         <div className="flex-1 min-h-0 bg-white border border-[#e7dcd4] rounded-xl shadow-sm overflow-y-auto">
           <table className="w-full text-sm">
@@ -970,7 +970,7 @@ export default function DashboardPage() {
               {loading && (
                 <tr>
                   <td colSpan={15} className="px-3 py-8 text-center text-[#a8988d]">
-                    Loadingâ€¦
+                    Loading…
                   </td>
                 </tr>
               )}
@@ -997,7 +997,7 @@ export default function DashboardPage() {
                       onClick={() => setSelected(row)}
                       className={`border-b border-[#f1ebe6] last:border-0 cursor-pointer transition-colors align-top ${rowBg}`}
                     >
-                      <td className="px-3 py-2.5 text-[#7a685e] whitespace-nowrap">{row.saleDate || "â€”"}</td>
+                      <td className="px-3 py-2.5 text-[#7a685e] whitespace-nowrap">{row.saleDate || "—"}</td>
                       <td className="px-3 py-2.5 font-medium break-words">
                         <span className="inline-flex items-center gap-1.5">
                           {row.invoiceNo}
@@ -1007,31 +1007,31 @@ export default function DashboardPage() {
                               title={issues.map((i) => i.detail).join(" ")}
                               aria-label="Data quality issue"
                             >
-                              âš 
+                              ⚠
                             </span>
                           )}
                         </span>
                       </td>
                       <td className="px-3 py-2.5 break-words">{row.guestName}</td>
-                      <td className="hidden min-[47.5rem]:table-cell px-2 py-2.5 text-[#7a685e] whitespace-nowrap">{row.guestCode || "â€”"}</td>
+                      <td className="hidden min-[47.5rem]:table-cell px-2 py-2.5 text-[#7a685e] whitespace-nowrap">{row.guestCode || "—"}</td>
                       <td className="hidden min-[47.5rem]:table-cell px-3 py-2.5 text-[#7a685e] break-words">{row.centerName}</td>
                       <td className="hidden min-[60.625rem]:table-cell px-3 py-2.5 text-[#7a685e] break-words">{row.itemName}</td>
-                      <td className="hidden min-[60.625rem]:table-cell px-3 py-2.5 text-[#7a685e] break-words">{row.soldBy || "â€”"}</td>
-                      <td className="hidden min-[60.625rem]:table-cell px-3 py-2.5 text-[#7a685e] break-words">{row.invoiceCreatedBy || "â€”"}</td>
+                      <td className="hidden min-[60.625rem]:table-cell px-3 py-2.5 text-[#7a685e] break-words">{row.soldBy || "—"}</td>
+                      <td className="hidden min-[60.625rem]:table-cell px-3 py-2.5 text-[#7a685e] break-words">{row.invoiceCreatedBy || "—"}</td>
                       <td className="hidden min-[47.5rem]:table-cell px-1.5 py-2.5 whitespace-nowrap">
                         <span className="inline-flex items-center rounded-full bg-[#f1ebe6] text-[#7a685e] text-xs font-medium px-1.5 py-0.5">
-                          {row.itemType || "â€”"}
+                          {row.itemType || "—"}
                         </span>
                       </td>
                       <td className="hidden min-[75.625rem]:table-cell px-3 py-2.5 text-right tabular-nums text-[#7a685e] whitespace-nowrap">
-                        â‚¹{formatINR(row.salesIncTax)}
+                        ₹{formatINR(row.salesIncTax)}
                       </td>
-                      <td className="px-3 py-2.5 text-right tabular-nums font-medium whitespace-nowrap">â‚¹{formatINR(row.due)}</td>
+                      <td className="px-3 py-2.5 text-right tabular-nums font-medium whitespace-nowrap">₹{formatINR(row.due)}</td>
                       <td className="hidden min-[75.625rem]:table-cell px-3 py-2.5 text-right tabular-nums text-[#7a685e] whitespace-nowrap">
-                        â‚¹{formatINR(row.collected)}
+                        ₹{formatINR(row.collected)}
                       </td>
                       <td className="hidden min-[47.5rem]:table-cell px-3 py-2.5 text-[#7a685e] whitespace-nowrap">
-                        {row.nextPaymentDate || "â€”"}
+                        {row.nextPaymentDate || "—"}
                         {urgency === "overdue" && (
                           <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#8a2e2e]">Overdue</span>
                         )}
@@ -1040,7 +1040,7 @@ export default function DashboardPage() {
                         )}
                       </td>
                       <td className="hidden min-[47.5rem]:table-cell px-2 py-2.5 text-[#7a685e] whitespace-nowrap">
-                        {row.approvalCode || "â€”"}
+                        {row.approvalCode || "—"}
                       </td>
                       <td className="hidden min-[47.5rem]:table-cell px-1.5 py-2.5 whitespace-nowrap">
                         {hasPaymentPlan(row) ? (
@@ -1054,7 +1054,7 @@ export default function DashboardPage() {
                             {issues.some((i) => i.label === "Payment plan doesn't match Sales (Inc. Tax)") ? "Mismatch" : "Yes"}
                           </span>
                         ) : (
-                          <span className="text-[#c3b8ae] text-xs">â€”</span>
+                          <span className="text-[#c3b8ae] text-xs">—</span>
                         )}
                       </td>
                     </tr>
@@ -1108,7 +1108,7 @@ function DetailPanel({
   // just what's still Due (see its comment) - this panel defaulted to
   // always displaying the Sales comparison, so a plan that was correctly
   // accepted against Due (no warning box below) still printed a line that
-  // reads exactly like a mismatch, e.g. "â‚¹40,000 / â‚¹50,000" for BLRR23060.
+  // reads exactly like a mismatch, e.g. "₹40,000 / ₹50,000" for BLRR23060.
   // Show whichever total the plan actually matches.
   const matchesSales = Math.abs(planTotal - invoiceSalesTotal) <= AMOUNT_TOLERANCE;
   const matchesDue = Math.abs(planTotal - invoiceDueTotal) <= AMOUNT_TOLERANCE;
@@ -1147,7 +1147,7 @@ function DetailPanel({
             className="text-[#a8988d] hover:text-[#2a211d] text-xl leading-none px-1"
             aria-label="Close"
           >
-            Ã—
+            ×
           </button>
         </div>
 
@@ -1171,40 +1171,40 @@ function DetailPanel({
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Sale date</dt>
-            <dd>{row.saleDate || "â€”"}</dd>
+            <dd>{row.saleDate || "—"}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Item</dt>
-            <dd>{row.itemName || "â€”"}</dd>
+            <dd>{row.itemName || "—"}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Item type</dt>
-            <dd>{row.itemType || "â€”"}</dd>
+            <dd>{row.itemType || "—"}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Sold by</dt>
-            <dd>{row.soldBy || "â€”"}</dd>
+            <dd>{row.soldBy || "—"}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Created by</dt>
-            <dd>{row.invoiceCreatedBy || "â€”"}</dd>
+            <dd>{row.invoiceCreatedBy || "—"}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Sales (Inc. Tax)</dt>
-            <dd className="tabular-nums">â‚¹{formatINR(row.salesIncTax)}</dd>
+            <dd className="tabular-nums">₹{formatINR(row.salesIncTax)}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Collected</dt>
-            <dd className="tabular-nums">â‚¹{formatINR(row.collected)}</dd>
+            <dd className="tabular-nums">₹{formatINR(row.collected)}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Due</dt>
-            <dd className="tabular-nums font-semibold text-[#7a2e40]">â‚¹{formatINR(row.due)}</dd>
+            <dd className="tabular-nums font-semibold text-[#7a2e40]">₹{formatINR(row.due)}</dd>
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Next payment date</dt>
             <dd>
-              {row.nextPaymentDate || "â€”"}
+              {row.nextPaymentDate || "—"}
               {urgency === "overdue" && (
                 <span className="ml-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#8a2e2e]">Overdue</span>
               )}
@@ -1215,14 +1215,14 @@ function DetailPanel({
           </div>
           <div>
             <dt className="text-[#a8988d] text-xs uppercase tracking-wide mb-0.5">Approval code</dt>
-            <dd>{row.approvalCode || "â€”"}</dd>
+            <dd>{row.approvalCode || "—"}</dd>
           </div>
         </dl>
 
         {issues.length > 0 && (
           <div className="mb-5 rounded-lg border border-[#e7b3b3] bg-[#fbeaea] px-3 py-2.5">
             <p className="text-xs font-semibold uppercase tracking-wide text-[#8a2e2e] mb-1.5">
-              âš  Data quality
+              ⚠ Data quality
             </p>
             <ul className="flex flex-col gap-1">
               {issues.map((issue) => (
@@ -1249,10 +1249,10 @@ function DetailPanel({
                     className="flex items-center justify-between bg-[#faf5f1] rounded-lg px-3 py-2 text-sm"
                   >
                     <span className="text-[#7a685e]">
-                      {p.label} Â· {p.date}
+                      {p.label} · {p.date}
                     </span>
                     <span className="tabular-nums font-medium">
-                      {p.amount != null ? `â‚¹${formatINR(p.amount)}` : "â€”"}
+                      {p.amount != null ? `₹${formatINR(p.amount)}` : "—"}
                     </span>
                   </li>
                 ))}
@@ -1262,19 +1262,19 @@ function DetailPanel({
                   Plan total vs. {compareToDue ? "Due" : isMultiItemInvoice ? "invoice" : "Sales (Inc. Tax)"}
                 </span>
                 <span className="tabular-nums font-medium">
-                  â‚¹{formatINR(planTotal)} / â‚¹{formatINR(compareToDue ? invoiceDueTotal : invoiceSalesTotal)}
+                  ₹{formatINR(planTotal)} / ₹{formatINR(compareToDue ? invoiceDueTotal : invoiceSalesTotal)}
                 </span>
               </div>
               {compareToDue && (
                 <p className="text-xs text-[#a8988d] px-3 pt-1">
-                  This plan was written for what&apos;s still due (â‚¹{formatINR(invoiceDueTotal)}), not the full
-                  â‚¹{formatINR(invoiceSalesTotal)} Sales (Inc. Tax) â€” accepted as valid.
+                  This plan was written for what&apos;s still due (₹{formatINR(invoiceDueTotal)}), not the full
+                  ₹{formatINR(invoiceSalesTotal)} Sales (Inc. Tax) — accepted as valid.
                 </p>
               )}
               {isMultiItemInvoice && !compareToDue && (
                 <p className="text-xs text-[#a8988d] px-3 pt-1">
-                  This invoice has more than one line item â€” the plan is compared against the invoice&apos;s
-                  combined Sales (Inc. Tax), not just this item&apos;s â‚¹{formatINR(row.salesIncTax)} share.
+                  This invoice has more than one line item — the plan is compared against the invoice&apos;s
+                  combined Sales (Inc. Tax), not just this item&apos;s ₹{formatINR(row.salesIncTax)} share.
                 </p>
               )}
             </>
